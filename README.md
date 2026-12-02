@@ -440,3 +440,116 @@ Die aktuelle technische Umsetzung erfüllt noch nicht automatisch sämtliche Anf
 Die Risiken zeigen, dass eine KI-gestützte Automatisierung nicht allein durch die technische Umsetzung zuverlässig wird. Entscheidend sind zusätzlich geeignete Kontrollmechanismen, eine durchdachte Fehlerbehandlung und klare organisatorische Verantwortlichkeiten.
 
 Der Prototyp enthält bereits erste technische Gegenmaßnahmen. Für einen produktiven Einsatz müssen diese erweitert, systematisch getestet und an die Sicherheits- und Datenschutzanforderungen des jeweiligen Unternehmens angepasst werden.
+
+## 10. Menschliche Kontrolle
+
+Der Workflow dient der Unterstützung des Mitarbeiters bei der Analyse und dem Vergleich von Lieferantenangeboten. Die KI übernimmt dabei die Datenextraktion, Aufbereitung und Erstellung einer Entscheidungsempfehlung.
+
+Die Verantwortung für die Prüfung und Bewertung der Ergebnisse sowie für die endgültige Entscheidung verbleibt jederzeit beim Menschen.
+
+### 10.1 Prüfung der extrahierten Daten
+
+Nach der automatisierten Verarbeitung muss der Mitarbeiter die durch die KI ermittelten Informationen überprüfen.
+
+Dabei sind insbesondere folgende Angaben zu kontrollieren:
+
+- Anbieter und Projektzuordnung
+- Angebotspositionen und Leistungsbeschreibungen
+- Mengen und Einheiten
+- Einzelpreise und Positionsgesamtpreise
+- Angebotszeiträume und Preisgrundlagen
+- Vollständigkeit und Plausibilität der erfassten Informationen
+
+Fehlerhafte oder unvollständige Angaben müssen gegebenenfalls manuell korrigiert oder ergänzt werden.
+
+### 10.2 Bewertung der KI-Empfehlung
+
+Die durch den zweiten KI-Prozess erstellte Empfehlung dient dem Mitarbeiter als Orientierung und zusätzliche Entscheidungshilfe.
+
+Sie kann als Grundlage für eine eigene Bewertung herangezogen werden, ersetzt jedoch keine fachliche und kaufmännische Prüfung.
+
+Der Mitarbeiter muss die Empfehlung anhand der tatsächlichen Anforderungen, der angebotenen Leistungen, der Preise und weiterer relevanter Kriterien selbst bewerten.
+
+### 10.3 Endgültige Entscheidungsverantwortung
+
+Die endgültige Entscheidung über die Auswahl eines Lieferanten und die Vergabe eines Auftrags liegt ausschließlich beim zuständigen Mitarbeiter beziehungsweise der verantwortlichen Einkaufsabteilung.
+
+Der Workflow trifft keine eigenständigen Einkaufsentscheidungen und löst keine automatische Auftragsvergabe aus.
+
+### 10.4 Umgang mit fehlerhaften Ergebnissen
+
+Werden fehlerhafte, unvollständige oder nicht nachvollziehbare Ergebnisse festgestellt, müssen diese vor einer weiteren Verwendung überprüft und gegebenenfalls manuell nachbearbeitet werden.
+
+Insbesondere bei fehlgeschlagener Bildanalyse oder nicht vollständig verarbeiteten Angeboten ist eine manuelle Prüfung erforderlich.
+
+Damit bleibt sichergestellt, dass die KI als unterstützendes Werkzeug eingesetzt wird und die fachliche Kontrolle sowie die Entscheidungsverantwortung beim Menschen verbleiben.
+
+---
+
+## 11. Test und Erfolgsmessung
+
+Der entwickelte Workflow wurde während der Entwicklung schrittweise getestet. Ziel der Tests war es, die einzelnen Verarbeitungsschritte zu überprüfen, unterschiedliche Dokumentformate zu erproben und das Verhalten bei auftretenden Fehlern zu untersuchen.
+
+Dabei wurden sowohl reguläre Verarbeitungsvorgänge als auch gezielte Fehlerfälle berücksichtigt.
+
+### 11.1 Durchgeführte Funktionstests
+
+Im Rahmen der Entwicklung wurden unter anderem folgende Tests durchgeführt:
+
+- **PDF-Verarbeitung:** Prüfung der Textextraktion und anschließenden KI-Analyse von Lieferantenangeboten.
+- **Word-Verarbeitung:** Überprüfung der Verarbeitung von Word-Dokumenten.
+- **Bildverarbeitung:** Test der KI-gestützten Analyse von Bilddateien.
+- **Nicht unterstützte Dateiformate:** Test mit einer TXT-Datei. Der Workflow erkannte das nicht unterstützte Format und versendete eine entsprechende E-Mail-Benachrichtigung.
+- **Datenschwärzung:** Überprüfung der automatischen Schwärzung ausgewählter Angaben wie E-Mail-Adressen, Telefonnummern und IBAN-Nummern.
+- **Strukturierte Datenausgabe:** Kontrolle der durch den Structured Output Parser erzeugten JSON-Daten.
+- **Notion-Integration:** Überprüfung der Übertragung und Speicherung der extrahierten Angebotsinformationen.
+- **Angebotsvergleich:** Test der KI-gestützten Gegenüberstellung mehrerer Angebote und Erstellung einer Empfehlung.
+- **Fehlerbehandlung:** Untersuchung des Verhaltens bei fehlgeschlagener Bildanalyse und eingeschränkter Verfügbarkeit von KI-Modellen.
+- **Fallback-Modelle:** Erprobung alternativer Modelle bei Problemen mit der primären KI-Verarbeitung.
+
+### 11.2 Testergebnisse
+
+In einem umfangreicheren Testlauf wurden insgesamt acht Dateien verwendet:
+
+- 1 Word-Dokument
+- 5 PDF-Dokumente
+- 1 Bilddatei
+- 1 TXT-Datei als Test für ein nicht unterstütztes Dateiformat
+
+Von den sieben Angebotsdokumenten konnten fünf vollständig und korrekt verarbeitet werden. Bei zwei weiteren Angeboten scheiterte die Verarbeitung aufgrund technischer Einschränkungen der eingesetzten Chatmodelle.
+
+Die TXT-Datei wurde korrekt als nicht unterstütztes Format erkannt. Der Workflow versendete daraufhin die vorgesehene E-Mail-Benachrichtigung.
+
+Damit konnten sowohl die regulären Verarbeitungsschritte als auch die vorgesehene Fehlerbehandlung praktisch getestet werden.
+
+### 11.3 Aufgetretene Einschränkungen
+
+Während der Tests wurden insbesondere folgende technische Einschränkungen festgestellt:
+
+- Externe KI-Dienste können durch hohe Auslastung zeitweise nicht verfügbar sein.
+- Bei einzelnen KI-Anfragen wurden die verfügbaren Token-Limits überschritten.
+- Die Verarbeitung über ein lokal eingebundenes Ollama-Modell war auf der vorhandenen Hardware zu langsam für einen praktikablen Einsatz.
+- Die Verfügbarkeit und Leistungsfähigkeit der externen KI-Modelle beeinflusst die Zuverlässigkeit und Geschwindigkeit des Gesamtprozesses.
+
+Die Tests haben gezeigt, dass die Qualität der Workflow-Logik allein nicht ausreicht, um einen störungsfreien Betrieb sicherzustellen. Auch die Auswahl geeigneter KI-Modelle und die verfügbaren API-Kontingente spielen eine wesentliche Rolle.
+
+### 11.4 Bewertung der Funktionalität
+
+Die fünf vollständig verarbeiteten Angebote zeigen, dass die grundlegende Prozesslogik des Workflows funktioniert. Die Dokumente konnten analysiert, strukturiert aufbereitet und in die vorgesehenen Verarbeitungsschritte überführt werden.
+
+Auch die Erkennung nicht unterstützter Dateiformate und die anschließende E-Mail-Benachrichtigung konnten erfolgreich nachgewiesen werden.
+
+Die zwei fehlgeschlagenen Verarbeitungen verdeutlichen dagegen die Abhängigkeit von externen KI-Diensten und deren verfügbaren Ressourcen.
+
+Für einen späteren produktiven Einsatz ist daher eine geeignete Auswahl leistungsfähiger und ausreichend dimensionierter KI-Dienste erforderlich. Mit passenden Modellen und ausreichenden API-Kontingenten ist eine stabilere und leistungsfähigere Verarbeitung zu erwarten. Eine vollständige Ausfallsicherheit kann dadurch jedoch nicht garantiert werden.
+
+### 11.5 Erfolgsmessung und mögliche Kennzahlen
+
+Für eine spätere Bewertung im produktiven Unternehmenseinsatz sollten geeignete Kennzahlen definiert werden.
+
+Mögliche Kriterien sind:
+
+- **Erkennungsgenauigkeit:** Wie viele Angebotsinformationen werden korrekt extrahiert?
+- **Vollständigkeit:** Wie viele relevante Angebotspositionen werden vollständig übernommen?
+- **Verarbeitungsquote:** Wie viele Angebote können ohne manuelle Nachbearbeitung verarbeitet werden?
+- **Fehler
