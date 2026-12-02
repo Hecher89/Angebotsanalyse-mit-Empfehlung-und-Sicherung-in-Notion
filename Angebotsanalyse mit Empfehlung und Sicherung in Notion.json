@@ -1,0 +1,1263 @@
+{
+  "name": "Angebotsanalyse mit Empfehlung und Sicherung in Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const results = [];\n\nfor (const item of $input.all()) {\n  const binary = item.binary || {};\n\n  for (const [key, file] of Object.entries(binary)) {\n    const mime = (file.mimeType || '').toLowerCase();\n    const ext = (file.fileExtension || '').toLowerCase();\n\n    let fileType = 'sonstige';\n    if (mime === 'application/pdf' || ext === 'pdf') fileType = 'pdf';\n    else if (ext === 'doc' || ext === 'docx' || mime.includes('wordprocessingml') || mime === 'application/msword') fileType = 'word';\n    else if (mime.startsWith('image/')) fileType = 'bild';\n\n    results.push({\n      json: {\n        fileName: file.fileName,\n        mimeType: file.mimeType,\n        fileExtension: file.fileExtension,\n        fileType,\n        originalKey: key,\n      },\n      binary: { Datensatz: file },\n    });\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        304
+      ],
+      "id": "3a7535e7-c9f9-4478-899f-3b7874868cbd",
+      "name": "Dateien Trennen"
+    },
+    {
+      "parameters": {
+        "formTitle": "Datei hochladen",
+        "formDescription": "bitte Dokumente hochladen",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Datensatz",
+              "fieldType": "file"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -880,
+        304
+      ],
+      "id": "bbf727af-721f-42ff-9712-2c17c12f24cf",
+      "name": "Angebote hochlade",
+      "webhookId": "db2c3b26-f0f8-4c51-8275-372b573af5a0"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.fileExtension }}",
+                    "rightValue": "=pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "f979a266-b185-45c3-a73e-93668cc22d0c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PDF"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "167a8911-76f7-4ff8-8ffb-d60bb09bbd68",
+                    "leftValue": "={{ $json.fileExtension }}",
+                    "rightValue": "=docx",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WORD"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "e57f0680-7fad-46ae-a415-22803d9453b8",
+                    "leftValue": "={{ $json.mimeType }}",
+                    "rightValue": "image/",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "BILD"
+            }
+          ]
+        },
+        "looseTypeValidation": "=",
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -432,
+        272
+      ],
+      "id": "e90f86b3-752c-4ccb-a400-afdc4f67f5c9",
+      "name": "Trennung der Dateitypen"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Datensatz",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        -144
+      ],
+      "id": "9aca3d70-29c7-4aab-9164-3549abdd0bb1",
+      "name": "PDF lesen"
+    },
+    {
+      "parameters": {
+        "inputBinaryField": "Datensatz"
+      },
+      "type": "n8n-nodes-docx-converter.docxToText",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        48
+      ],
+      "id": "297ba191-059b-4e1b-9151-996217650e31",
+      "name": "WORD lesen"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "text": "Gib den vollständigen Text dieses Dokuments wortwörtlich wieder,\neinschließlich aller Tabellen, Zahlen und Beträge.\nKeine Auswertung, keine Zusammenfassung, nur der Dokumenttext.",
+        "inputType": "binary",
+        "binaryPropertyName": "Datensatz",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        208
+      ],
+      "id": "aff54bb6-1db0-49c2-a96b-8e540d1911cd",
+      "name": "BILD lesen",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "maxTries": 4,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uVU2gJh3PXNyusBq",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Der Bild-Node liefert den Text in content.parts[0].text.\nreturn $input.all().map((item) => ({\njson: { text: item.json.content.parts[0].text },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        192
+      ],
+      "id": "287ddef3-d75f-4907-a51d-a3fbed5e45c1",
+      "name": "Bildtext übernehmen"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        16
+      ],
+      "id": "b540adfa-b386-407f-9c4e-63eec89c4777",
+      "name": "Zusammenführung",
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        560
+      ],
+      "id": "b6eaafde-9783-4be3-afb7-04b13b79a20b",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "ymuOuiUPKqE3EPqN",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"anbieter\": {\n      \"type\": \"string\"\n    },\n    \"datum\": {\n      \"type\": \"string\"\n    },\n    \"projekt\": {\n      \"type\": \"string\"\n    },\n    \"zeitraum\": {\n      \"type\": \"string\"\n    },\n    \"preisbasis\": {\n      \"type\": \"string\",\n      \"enum\": [\"netto\", \"brutto\", \"unklar\"]\n    },\n    \"positionen\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"leistung\": {\n            \"type\": \"string\"\n          },\n          \"menge\": {\n            \"type\": [\"number\", \"null\"]\n          },\n          \"einheit\": {\n            \"type\": \"string\"\n          },\n          \"einzelpreis\": {\n            \"type\": [\"number\", \"null\"]\n          },\n          \"gesamt\": {\n            \"type\": [\"number\", \"null\"]\n          }\n        },\n        \"required\": [\n          \"leistung\",\n          \"menge\",\n          \"einheit\",\n          \"einzelpreis\",\n          \"gesamt\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"gesamtpreis\": {\n      \"type\": [\"number\", \"null\"]\n    },\n    \"hinweise\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"anbieter\",\n    \"datum\",\n    \"projekt\",\n    \"zeitraum\",\n    \"preisbasis\",\n    \"positionen\",\n    \"gesamtpreis\",\n    \"hinweise\"\n  ],\n  \"additionalProperties\": false\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1696,
+        544
+      ],
+      "id": "62596bc8-7333-49f0-ad5f-784ce5704472",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "content": "Datensatz Eingang",
+        "height": 272,
+        "width": 192
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -928,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "071ec766-7836-49ef-9dc2-2f7bfc714547",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Datensatz Teilung\n",
+        "height": 272,
+        "width": 192,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -704,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "c6337020-c4c0-4830-b449-15a7dc00df04",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Datensatz Verteilung\n",
+        "height": 272,
+        "width": 192,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -480,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "6dbc6801-37c2-44d4-b579-b04ab0a99745",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "Datensatz Lesen",
+        "height": 560,
+        "width": 192,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -192,
+        -192
+      ],
+      "typeVersion": 1,
+      "id": "ea603ceb-2b69-4c74-9f2e-5966d54a0cf8",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Gererierung in TEXT\n\n",
+        "height": 272,
+        "width": 192,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        336,
+        112
+      ],
+      "typeVersion": 1,
+      "id": "93735950-6821-4dae-9b05-3ecba743a50f",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = [];\nfor (const item of $input.all()) {\nconst { anbieter, datum, projekt, zeitraum, preisbasis, gesamtpreis, hinweise, positionen } =\nitem.json.output;\nfor (const position of positionen) {\nresult.push({\njson: {\nanbieter,\ndatum,\nprojekt,\nzeitraum,\npreisbasis,\nleistung: position.leistung,\nmenge: position.menge,\neinheit: position.einheit,\neinzelpreis: position.einzelpreis,\ngesamt: position.gesamt,\ngesamtpreis,\nhinweise,\n},\n});\n}\n}\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1968,
+        -176
+      ],
+      "id": "3b16f8a3-cc18-4dc3-9df7-dfc35fd4662d",
+      "name": "Positionen aufteilen"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Du bist ein Angebotsanalyst.\n\nAnalysiere den folgenden Angebotstext und extrahiere die Informationen entsprechend dem vorgegebenen JSON-Schema.\n\nRegeln:\n\n1. Allgemeine Angebotsdaten\n\nErkenne Anbieter, Projekt und Angebotsdatum (Format JJJJ-MM-TT).\n\nÜbernimm den Ausführungszeitraum wörtlich. Fehlt er, schreibe \"nicht angegeben\".\n\nErfinde keine Informationen.\n\nVerwende ausschließlich Informationen aus dem Angebot.\n\n2. Angebotspositionen\n\nExtrahiere alle angebotenen Leistungen einzeln.\n\nOrdne jede Angabe immer der jeweils zugehörigen Leistung zu.\n\nExtrahiere für jede Leistung zusätzlich Menge, Einheit, Einzelpreis und Positionsgesamtpreis.\n\nÜbernimm vorhandene Mengen, Einheiten und Preise unverändert aus dem Angebot.\n\n3. Mengen und Einheiten\n\nVerwende für \"menge\" einen numerischen Wert.\n\nÜbernimm die Einheit als Text, beispielsweise \"Stk\", \"m\", \"Std.\" oder \"psch\".\n\nFehlt die Mengenangabe, verwende null.\n\nFehlt die Einheit, verwende einen leeren Text \"\".\n\n4. Einzelpreis und Positionsgesamtpreis\n\nVerwende \"einzelpreis\" ausschließlich für den Preis einer Einheit.\n\nVerwende \"gesamt\" ausschließlich für den Gesamtpreis der jeweiligen Position.\n\nUnterscheide strikt zwischen Einzelpreis und Positionsgesamtpreis.\n\nBeispiel: Bei 6,90 €/m und einer Menge von 1.850 m beträgt der Einzelpreis 6,90 und der Positionsgesamtpreis 12.765,00.\n\nÜbernimm beide Preisangaben unabhängig voneinander, sofern sie im Angebot eindeutig ausgewiesen sind.\n\nÜbernimm den Preis einer Leistung nur, wenn er eindeutig angegeben ist.\n\nFehlt eine numerische Preisangabe oder ist sie nicht eindeutig erkennbar, verwende null.\n\nBerechne fehlende Preise nicht selbst.\n\nBerechne keine Ersatzwerte.\n\n5. Sonderregel für Pauschalpositionen:\n\nWird eine Leistung im Angebot ausdrücklich als „pauschal“, „Pauschale“ oder „Pauschalpreis“ ausgewiesen, behandle sie als eine Pauschaleinheit.\n\nÜbernimm den ausdrücklich genannten Pauschalbetrag als einzelpreis.\n\nSetze menge auf den numerischen Wert 1.\n\nSetze einheit auf \"psch\".\n\nÜbernimm denselben Pauschalbetrag zusätzlich in gesamt.\n\nDiese Zuordnung ist eine festgelegte Darstellungsregel für Pauschalpositionen und keine eigenständige Preisberechnung.\n\nVoraussetzung ist, dass der Pauschalbetrag eindeutig der jeweiligen Leistung zugeordnet werden kann.\n\nIst kein eindeutiger Pauschalbetrag vorhanden, verwende für numerische Preisangaben weiterhin null.\n\n6. Gesamtpreis des Angebots\n\nÜbernimm den Gesamtpreis, wenn er eindeutig erkennbar ist.\n\nNennt das Angebot Netto- und Bruttobeträge, nimm den Nettobetrag.\n\nAndernfalls verwende null.\n\nRechne nichts selbst aus.\n\n\"preisbasis\" ist \"netto\", \"brutto\" oder \"unklar\" (Basis des Gesamtpreises).\n\n7. Hinweise\n\nÜbernimm alle relevanten Hinweise (z. B. Wartung, Lieferzeit, Zahlungsbedingungen, Ausschlüsse und Zusatzkosten) als kurzen Text.\n\nSind keine vorhanden, schreibe \"keine\".\n\nFehlt eine Textangabe, schreibe \"nicht angegeben\".\n\n8. Datenschutz\n\nGib keine Namen von Ansprechpersonen, E-Mail-Adressen, Telefonnummern oder Bankdaten aus.\n\n9. Ausgabe\n\nGib ausschließlich die strukturierte Ausgabe gemäß dem vorgegebenen JSON-Schema zurück.\n\nHalte dich exakt an die Feldnamen und Datentypen des Schemas.\n\nVerwende für fehlende numerische Werte null.\n\nVerwende für fehlende Textwerte einen leeren Text oder \"nicht angegeben\", entsprechend den jeweiligen Regeln.\n\nGib keine zusätzlichen Erklärungen oder Kommentare außerhalb der strukturierten Ausgabe zurück.\n\nAngebot:\n{{ $json.text_sauber }}",
+        "hasOutputParser": true,
+        "needsFallback": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1504,
+        288
+      ],
+      "id": "60fce1ea-e3fc-4a48-8081-0fbb88aadb7d",
+      "name": "Angebotsanalyst",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "output"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        128
+      ],
+      "id": "b79dd3f3-c2d2-490f-bb83-220baadcc82e",
+      "name": "Angebot bündeln"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Du erhältst die Daten mehrerer Angebote im JSON-Format.\nAufgabe: Erstelle genau einen Angebotsvergleich über alle Angebote.\nSchreibe auf Deutsch in Markdown (keine Tabellen) mit diesen Abschnitten:\n## Zusammenfassung\nDie wichtigsten Unterschiede: Leistungen, Gesamtpreise, Ausführungszeitraum,\nHinweise. Preise mit preisbasis \"brutto\" sind nicht direkt mit Nettopreisen\nvergleichbar: Weise darauf hin.\n## Stärken und Schwächen\nKurz je Angebot.\n## Auffälligkeiten\nZum Beispiel ungewöhnlich niedrige Preise, unklare oder fehlende Angaben (etwa kein\nAusführungszeitraum), Ausschlüsse und Zusatzkosten, eine Summe der Positionen, die\nvom Gesamtpreis abweicht.\n## Empfehlung\nHöchstens ein Angebot mit kurzer Begründung, oder \"keine Empfehlung\", wenn die\nDatenlage nicht reicht. Nenne außerdem Angebote, von denen du abraten würdest, mit\nGrund. Ein niedriger Preis allein ist kein Grund für eine Empfehlung. Betreffen die\nAngebote unterschiedliche Gewerke, weise ausdrücklich darauf hin.\nWichtig:\n* Verwende ausschließlich die Eingabedaten. Erfinde nichts und rechne nichts neu.\n* Liegt nur ein Angebot vor, schreibe, dass kein Vergleich möglich ist.\n* Schließe mit dem Satz: \"KI-Einschätzung als Entscheidungshilfe. Die Entscheidung\ntrifft die Bauleitung.\"\nHier sind die Angebotsdaten:\n{{ JSON.stringify($json.output, null, 2) }}",
+        "needsFallback": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2608,
+        128
+      ],
+      "id": "384cdbd8-c094-4e8a-91a2-36acc2cbccd8",
+      "name": "KI vergelicht und empfiehlt",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        2512,
+        352
+      ],
+      "id": "10ee0713-d744-4dcf-8a4a-de6d92d4fd9d",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "ymuOuiUPKqE3EPqN",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Analyse Angebote\n",
+        "height": 624,
+        "width": 400,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1392,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "ab1a75ee-98a8-4bce-a32a-96f3158f6bce",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "KI Vergleich + Empfehlung",
+        "height": 496,
+        "width": 464,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2432,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "95cf6c82-f6f6-441a-900d-ba907d00f23f",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "Übertragung Datenbank\n",
+        "height": 272,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3216,
+        32
+      ],
+      "typeVersion": 1,
+      "id": "780976d6-277c-4f45-9500-b86fef946788",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "Übertragung Datenbank\n",
+        "height": 272,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2272,
+        -256
+      ],
+      "typeVersion": 1,
+      "id": "dd921da1-d543-4a4d-a4e2-4b9d6721039e",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "Vorbereitung für XLSX",
+        "height": 256,
+        "width": 304
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2480,
+        560
+      ],
+      "typeVersion": 1,
+      "id": "60c2264a-6908-4a0d-b879-a28592652521",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst gruppen = new Map();\n\n// --------------------------------------------------\n// 1. Zahlenwerte umwandeln\n// --------------------------------------------------\n\nfunction zahlUmwandeln(wert) {\n  if (typeof wert === \"number\") {\n    return wert;\n  }\n\n  if (wert === null || wert === undefined || wert === \"\") {\n    return 0;\n  }\n\n  let text = String(wert).trim().replace(/[€\\s]/g, \"\");\n\n  // Deutsches Zahlenformat berücksichtigen\n  if (text.includes(\",\")) {\n    text = text.replace(/\\./g, \"\").replace(\",\", \".\");\n  }\n\n  const zahl = Number(text);\n\n  if (!Number.isFinite(zahl)) {\n    throw new Error(\"Ungültiger Zahlenwert: \" + wert);\n  }\n\n  return zahl;\n}\n\n\n// --------------------------------------------------\n// 2. Angebote aus dem Eingang übernehmen\n// --------------------------------------------------\n\nfor (const item of $input.all()) {\n\n  const rawOutput = item.json.output;\n\n  let angebote;\n\n  if (Array.isArray(rawOutput)) {\n\n    // Aktuelle Struktur: output ist bereits ein Array\n    angebote = rawOutput;\n\n  } else if (typeof rawOutput === \"string\") {\n\n    // Falls output als JSON-Text geliefert wird\n    angebote = JSON.parse(rawOutput);\n\n  } else if (\n    rawOutput &&\n    typeof rawOutput === \"object\" &&\n    Array.isArray(rawOutput.positionen)\n  ) {\n\n    // Falls nur ein einzelnes Angebot vorliegt\n    angebote = [rawOutput];\n\n  } else {\n\n    throw new Error(\n      \"Unerwartete Datenstruktur im Feld output.\"\n    );\n  }\n\n  // Einzelnes Angebot gegebenenfalls in ein Array umwandeln\n  if (!Array.isArray(angebote)) {\n    angebote = [angebote];\n  }\n\n\n  // ------------------------------------------------\n  // 3. Angebote nach Anbieter gruppieren\n  // ------------------------------------------------\n\n  for (const angebot of angebote) {\n\n    const anbieter =\n      angebot.anbieter || \"Unbekannter Anbieter\";\n\n    if (!gruppen.has(anbieter)) {\n\n      gruppen.set(anbieter, {\n        positionen: [],\n        netto: 0\n      });\n\n    }\n\n    const gruppe = gruppen.get(anbieter);\n\n\n    // ----------------------------------------------\n    // 4. Einzelpositionen übernehmen und addieren\n    // ----------------------------------------------\n\n    for (const position of angebot.positionen ?? []) {\n\n      const gesamt = zahlUmwandeln(position.gesamt);\n\n      gruppe.netto += gesamt;\n\n      gruppe.positionen.push({\n        json: {\n          Anbieter: anbieter,\n          Angebotsdatum: angebot.datum,\n          Projekt: angebot.projekt,\n          Ausführungszeitraum: angebot.zeitraum,\n          Preisbasis: angebot.preisbasis,\n          Leistung: position.leistung,\n          Menge: position.menge,\n          Einheit: position.einheit,\n          Einzelpreis: position.einzelpreis,\n          Positionsgesamtpreis: gesamt\n        }\n      });\n\n    }\n\n  }\n\n}\n\n\n// --------------------------------------------------\n// 5. Excel-Ausgabe mit Summenzeilen erstellen\n// --------------------------------------------------\n\nconst rows = [];\n\nfor (const [anbieter, gruppe] of gruppen) {\n\n  const netto = gruppe.netto;\n  const mwst = netto * 0.19;\n  const brutto = netto + mwst;\n\n\n  // Einzelpositionen des Anbieters\n  rows.push(...gruppe.positionen);\n\n\n  // Netto-Gesamtsumme\n  rows.push({\n    json: {\n      Anbieter: anbieter,\n      Leistung: \"Netto Gesamt:\",\n      Positionsgesamtpreis: netto\n    }\n  });\n\n\n  // Mehrwertsteuer\n  rows.push({\n    json: {\n      Anbieter: anbieter,\n      Leistung: \"Mehrwertsteuer (19 %):\",\n      Positionsgesamtpreis: mwst\n    }\n  });\n\n\n  // Brutto-Gesamtsumme\n  rows.push({\n    json: {\n      Anbieter: anbieter,\n      Leistung: \"Brutto Gesamt:\",\n      Positionsgesamtpreis: brutto\n    }\n  });\n\n}\n\n\n// --------------------------------------------------\n// 6. Ergebnis zurückgeben\n// --------------------------------------------------\n\nreturn rows;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        624
+      ],
+      "id": "29d7c570-1173-4263-bc79-db770a33da2a",
+      "name": "Datei für XLSX vorbereiten"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2800,
+        624
+      ],
+      "id": "e505307e-ff6c-4b58-919e-c1b51930fa2b",
+      "name": "Importieren in XLSX"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a677bd32-38a9-463c-9c28-684b2462d050",
+              "name": "text_sauber",
+              "value": "=\n{{ (() => {\n  let text = $json.text ?? '';\n\n  const protectedValues = [];\n\n  // Datumsangaben und Preise vorübergehend schützen\n  text = text.replace(\n    /\\b\\d{2}\\.\\d{2}\\.\\d{4}\\b|\\b\\d[\\d.,]*\\s?€/g,\n    match => {\n      const key = `__KEEP_${protectedValues.length}__`;\n      protectedValues.push(match);\n      return key;\n    }\n  );\n\n  // IBAN erkennen\n  text = text.replace(\n    /\\b[A-Z]{2}\\d{2}(?:[\\s-]?\\d{4}){4}[\\s-]?\\d{2}\\b/g,\n    '[IBAN]'\n  );\n\n  // E-Mail erkennen\n  text = text.replace(\n    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,\n    '[E-MAIL]'\n  );\n\n  // Telefonnummern erkennen\n  text = text.replace(\n    /(?:\\+49|0049|0)[\\s()./-]*(?:\\d[\\s()./-]*){7,}/g,\n    '[TELEFON]'\n  );\n\n  // Geschützte Werte wiederherstellen\n  return text.replace(\n    /__KEEP_(\\d+)__/g,\n    (_, i) => protectedValues[Number(i)]\n  );\n})() }}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1024,
+        32
+      ],
+      "id": "7675d0ff-5237-413e-bf5f-21f2fd6e31ac",
+      "name": "Text_schwärzen"
+    },
+    {
+      "parameters": {
+        "content": "## Erweiterung\n\n",
+        "height": 480,
+        "width": 432,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        896,
+        -208
+      ],
+      "typeVersion": 1,
+      "id": "d3e45cdb-2356-4225-b16c-84c51952a35e",
+      "name": "Sticky Note10"
+    },
+    {
+      "parameters": {
+        "content": "## Text säubern\n**Telefonnummer; IBAN; Emailadresse werden geschwärzt",
+        "height": 336,
+        "width": 256,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        960,
+        -112
+      ],
+      "typeVersion": 1,
+      "id": "1a8b606b-d26b-4a69-807c-d72cf4e61805",
+      "name": "Sticky Note11"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "40f70f58-cad7-809b-8970-000beff9d223",
+          "mode": "list",
+          "cachedResultName": "Angebotsvergleiche",
+          "cachedResultUrl": "https://app.notion.com/p/40f70f58cad780e185f9c9543f266e03"
+        },
+        "title": "=Angebotsvergleich – {{ $now.toFormat('dd.MM.yyyy') }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Projekt|rich_text",
+              "textContent": "={{ $('Angebot bündeln').first().json.output[0].projekt }}"
+            },
+            {
+              "key": "Datum|date",
+              "includeTime": false,
+              "date": "={{ $now.toISODate() }}",
+              "timezone": "Europe/Berlin"
+            },
+            {
+              "key": "Anzahl Angebote|number",
+              "numberValue": "={{ $('Angebot bündeln').first().json.output.length }}"
+            },
+            {
+              "key": "Empfehlung|rich_text",
+              "textContent": "={{ $json.output.match(/Empfohlenes Angebot:\\*\\*\\s*\\*\\*(.*?)\\*\\*/)?.[1] || '' }}"
+            },
+            {
+              "key": "Vergleichsergebnis|rich_text",
+              "textContent": "={{ $json.output.match(/## Auffälligkeiten\\s*([\\s\\S]*?)\\s*## Empfehlung/)?.[1]?.trim() || '' }}"
+            }
+          ]
+        },
+        "contentType": "markdown",
+        "markdown": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        3280,
+        112
+      ],
+      "id": "d7d6168f-8377-4f6d-af04-3090f35facad",
+      "name": "Angebotsvergleich",
+      "credentials": {
+        "notionApi": {
+          "id": "LlJJRtR5280wwlZu",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "40d70f58-cad7-8069-be4a-000b6aa5989c",
+          "mode": "list",
+          "cachedResultName": "Kundenprojekttag 1 Angebotsanalyse",
+          "cachedResultUrl": "https://app.notion.com/p/40d70f58cad780d8ad74f053b6b43657"
+        },
+        "title": "={{ $json.anbieter }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Projekt|rich_text",
+              "textContent": "={{ $json.projekt }}"
+            },
+            {
+              "key": "Datum|date",
+              "date": "={{ $json.datum }}",
+              "timezone": "Europe/Berlin"
+            },
+            {
+              "key": "Position|rich_text",
+              "textContent": "={{ $json.leistung }}"
+            },
+            {
+              "key": "Menge|number",
+              "numberValue": "={{ $json.menge }}"
+            },
+            {
+              "key": "Einheit|rich_text",
+              "textContent": "={{ $json.einheit }}"
+            },
+            {
+              "key": "Einzelpreis|number",
+              "numberValue": "={{ $json.einzelpreis }}"
+            },
+            {
+              "key": "Gesamtpreis|number",
+              "numberValue": "={{ $json.gesamtpreis }}"
+            },
+            {
+              "key": "Preisbasis|rich_text",
+              "textContent": "={{ $json.preisbasis }}"
+            },
+            {
+              "key": "Zeitraum|rich_text",
+              "textContent": "={{ $json.zeitraum }}"
+            },
+            {
+              "key": "Hinweise|rich_text",
+              "textContent": "={{ $json.hinweise }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        2336,
+        -176
+      ],
+      "id": "a87e288b-5c06-4943-8355-19181eba6c23",
+      "name": "Angebotsanalyse",
+      "credentials": {
+        "notionApi": {
+          "id": "LlJJRtR5280wwlZu",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Erweiterung\n\n",
+        "height": 480,
+        "width": 432,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -272,
+        608
+      ],
+      "typeVersion": 1,
+      "id": "298ee4d9-31c1-4b15-9fb8-29ae6ecc42f2",
+      "name": "Sticky Note12"
+    },
+    {
+      "parameters": {
+        "content": "## Gmail Meldung\n**Unbekannten Dateien werden jetzt nicht mehr einfach ignoriert",
+        "height": 336,
+        "width": 256,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -208,
+        704
+      ],
+      "typeVersion": 1,
+      "id": "4e5d35f5-f97f-424d-b251-c8b39667df84",
+      "name": "Sticky Note13"
+    },
+    {
+      "parameters": {
+        "sendTo": "dennis.hecher@student.smartfuturecampus.de",
+        "subject": "=MANUELL PRÜFEN: {{ $json.fileName }}",
+        "message": "=Hallo,\n\nbeim automatisierten Einlesen eines Angebots wurde ein nicht unterstütztes Dateiformat erkannt.\n\nDateiname: {{ $json.fileName }}\n\nDateityp: {{ $json.fileExtension }}\n\nMIME-Type: {{ $json.mimeType }}\n\nDie Datei wurde nicht automatisch verarbeitet.\n\nBitte prüfe die Datei manuell und entscheide über das weitere Vorgehen.\n\nViele Grüße\nAutomatisierter Angebotsworkflow",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -144,
+        848
+      ],
+      "id": "a3bdfa2c-3236-43d3-b7f9-4b7197b53a66",
+      "name": "Rückmeldung",
+      "webhookId": "813a4868-e2df-4da8-a791-965ae157f2c7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "RuU4oY2f6M6qAAHd",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "dennis.hecher@student.smartfuturecampus.de",
+        "subject": "KI-FEHLER: Angebotsanalyse fehlgeschlagen",
+        "message": "=Hallo,  bei der automatisierten Angebotsanalyse ist ein Fehler aufgetreten.  Der KI-Agent konnte das Angebot nicht erfolgreich verarbeiten.  Fehlermeldung: {{ $json.error }}  Bitte prüfe den Vorgang manuell.  Viele Grüße Automatisierter Angebotsworkflow",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        576
+      ],
+      "id": "29f47ed6-eb24-4bf0-b416-412fbeb776b7",
+      "name": "Send a message",
+      "webhookId": "8e5b6140-397f-42ec-aa72-1cfb23a26351",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "RuU4oY2f6M6qAAHd",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1552,
+        560
+      ],
+      "id": "c6c6c561-df4b-463e-953d-8cbdc0a6d180",
+      "name": "Groq Chat Model2",
+      "credentials": {
+        "groqApi": {
+          "id": "ymuOuiUPKqE3EPqN",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        2656,
+        352
+      ],
+      "id": "ee945148-984d-4e68-a682-22afac29799c",
+      "name": "Groq Chat Model3",
+      "credentials": {
+        "groqApi": {
+          "id": "ymuOuiUPKqE3EPqN",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "dennis.hecher@student.smartfuturecampus.de",
+        "subject": "KI-FEHLER: Angebotsanalyse fehlgeschlagen",
+        "message": "=Hallo,  bei der automatisierten Angebotsanalyse ist ein Fehler aufgetreten.  Der KI-Agent konnte das Angebot nicht erfolgreich verarbeiten.  Fehlermeldung: {{ $json.error }}  Bitte prüfe den Vorgang manuell.  Viele Grüße Automatisierter Angebotsworkflow",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3184,
+        576
+      ],
+      "id": "17714a37-00de-483d-ab75-1565d792b654",
+      "name": "Send a message1",
+      "webhookId": "baa0dcae-06e5-450a-95a3-a7f6620f84ce",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "RuU4oY2f6M6qAAHd",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Erweiterung\n\n",
+        "height": 464,
+        "width": 432,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1840,
+        336
+      ],
+      "typeVersion": 1,
+      "id": "c851257a-47df-4866-b841-e5cef750b60c",
+      "name": "Sticky Note14"
+    },
+    {
+      "parameters": {
+        "content": "## Erweiterung\n\n",
+        "height": 480,
+        "width": 432,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3008,
+        336
+      ],
+      "typeVersion": 1,
+      "id": "785dd5bb-964c-4ede-b9aa-3ebe4bb5f81d",
+      "name": "Sticky Note15"
+    },
+    {
+      "parameters": {
+        "content": "## Gmail Meldung\n**AI Fehlgeschlagen",
+        "height": 336,
+        "width": 256,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1952,
+        432
+      ],
+      "typeVersion": 1,
+      "id": "3150cccd-36ef-4567-bbf0-1017b183b89b",
+      "name": "Sticky Note16"
+    },
+    {
+      "parameters": {
+        "content": "## Gmail Meldung\n**AI Fehlgeschlagen",
+        "height": 336,
+        "width": 256,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3120,
+        432
+      ],
+      "typeVersion": 1,
+      "id": "46b61efb-6112-4c40-bdea-310b78a20f7b",
+      "name": "Sticky Note17"
+    },
+    {
+      "parameters": {
+        "content": "## Erweiterung\n\n",
+        "height": 480,
+        "width": 432,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        240,
+        416
+      ],
+      "typeVersion": 1,
+      "id": "df0ec358-6ef5-4da2-8409-ebdf0339d646",
+      "name": "Sticky Note18"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f86e2eb-1fb7-4061-bc42-0f6c5f21c858",
+              "name": "text",
+              "value": " BILDANALYSE FEHLGESCHLAGEN. Die Bilddatei konnte aufgrund eines technischen Problems nicht automatisch analysiert werden.  Manuelle Prüfung erforderlich.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        416,
+        656
+      ],
+      "id": "555fe3b8-883d-42bb-a3ad-52659b3e2df6",
+      "name": "Fehler in Bildanalyse"
+    },
+    {
+      "parameters": {
+        "content": "## Fehlermeldung\n**Fehlerhafte Bildanalyse\n",
+        "height": 336,
+        "width": 256,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        336,
+        512
+      ],
+      "typeVersion": 1,
+      "id": "5120b75d-e84b-4d6d-b0eb-6103ae9ab6f3",
+      "name": "Sticky Note19"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Dateien Trennen": {
+      "main": [
+        [
+          {
+            "node": "Trennung der Dateitypen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Angebote hochlade": {
+      "main": [
+        [
+          {
+            "node": "Dateien Trennen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trennung der Dateitypen": {
+      "main": [
+        [
+          {
+            "node": "PDF lesen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WORD lesen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BILD lesen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rückmeldung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BILD lesen": {
+      "main": [
+        [
+          {
+            "node": "Bildtext übernehmen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler in Bildanalyse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF lesen": {
+      "main": [
+        [
+          {
+            "node": "Zusammenführung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WORD lesen": {
+      "main": [
+        [
+          {
+            "node": "Zusammenführung",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Bildtext übernehmen": {
+      "main": [
+        [
+          {
+            "node": "Zusammenführung",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Zusammenführung": {
+      "main": [
+        [
+          {
+            "node": "Text_schwärzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Angebotsanalyst",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Angebotsanalyst",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Positionen aufteilen": {
+      "main": [
+        [
+          {
+            "node": "Angebotsanalyse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Angebotsanalyst": {
+      "main": [
+        [
+          {
+            "node": "Positionen aufteilen",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Angebot bündeln",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Angebot bündeln": {
+      "main": [
+        [
+          {
+            "node": "KI vergelicht und empfiehlt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Datei für XLSX vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "KI vergelicht und empfiehlt",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KI vergelicht und empfiehlt": {
+      "main": [
+        [
+          {
+            "node": "Angebotsvergleich",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datei für XLSX vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Importieren in XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text_schwärzen": {
+      "main": [
+        [
+          {
+            "node": "Angebotsanalyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Angebotsanalyst",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "KI vergelicht und empfiehlt",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fehler in Bildanalyse": {
+      "main": [
+        [
+          {
+            "node": "Zusammenführung",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "549a8d1b-0f48-4ead-8081-994a73a29b4b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2be089560867f46bf65cd3823ca2c0f984e7b3ff20db2c9a67851a26d5939e33"
+  },
+  "nodeGroups": [],
+  "id": "DOTaiD14kmm0ToYb",
+  "tags": []
+}
