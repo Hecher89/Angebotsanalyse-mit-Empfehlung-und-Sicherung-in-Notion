@@ -54,11 +54,11 @@ Kann das Bild anschließend weiterhin nicht verarbeitet werden, wird ein Ersatzt
 
 ### 3.4 Fallback-Modelle und KI-Fehlerbehandlung
 
-Um die Abhängigkeit von einem einzelnen KI-Modell zu reduzieren, wurde die Verwendung alternativer Chat-Modelle über die Fallback-Funktion des AI-Agent-Nodes getestet.
+Für beide KI-Verarbeitungsschritte wurde jeweils ein alternatives Sprachmodell als Fallback eingerichtet. Dadurch soll der Workflow bei Problemen mit dem primären Modell nicht unmittelbar abbrechen.
 
-Dabei wurde auch ein lokales Modell über Ollama eingebunden. Aufgrund der begrenzten Hardwareleistung war dessen Verarbeitungsgeschwindigkeit für den praktischen Einsatz jedoch nicht ausreichend.
+Zusätzlich wurde ein lokales Modell über Ollama getestet. Aufgrund der begrenzten Hardwareleistung war dessen Verarbeitungsgeschwindigkeit für den praktischen Einsatz jedoch nicht ausreichend.
 
-Zusätzlich wurde ein Fehlerausgang am AI-Agent-Node eingerichtet, über den eine Benachrichtigung per E-Mail ausgelöst werden kann. Die zuverlässige Auslösung dieser Benachrichtigung muss noch abschließend getestet werden.
+Ein separater Fehlerausgang am AI-Agent-Node ermöglicht außerdem die Weiterleitung von Fehlern an eine E-Mail-Benachrichtigung. Die zuverlässige Auslösung dieser Benachrichtigung muss noch abschließend getestet werden.
 
 ## 4. Ablauf des Workflows
 
@@ -125,30 +125,318 @@ Für die Umsetzung des Workflows wurden verschiedene Automatisierungs-, KI- und 
 
 Die einzelnen Nodes übernehmen beispielsweise die Dateiannahme, Dateityperkennung, Textextraktion, Datenaufbereitung, KI-Anbindung, Fehlerbehandlung und Weiterleitung der Ergebnisse.
 
-### 5.2 KI-Agent und Sprachmodelle
+### 5.2 Groq – KI-Modellbereitstellung
 
-Der AI-Agent übernimmt die inhaltliche Analyse der extrahierten Angebotstexte. Er identifiziert relevante Informationen und überführt diese in die vorgegebene Datenstruktur.
+Für die KI-gestützte Verarbeitung werden Sprachmodelle über die **Groq-Schnittstelle** eingebunden. Im Workflow gibt es zwei getrennte KI-Prozesse, die jeweils über ein primäres Modell und ein Fallback-Modell verfügen.
 
-Für die Verarbeitung wurden Sprachmodelle über die Groq-Schnittstelle angebunden. Zusätzlich wurde die Fallback-Funktion des AI-Agent-Nodes verwendet, um bei Problemen mit dem primären Modell alternative Modelle einsetzen zu können.
+**KI-Prozess 1: Angebotsanalyse**
 
-Ein lokales Sprachmodell wurde testweise über **Ollama** eingebunden. Aufgrund der begrenzten Hardwareleistung des verwendeten Rechners war die Verarbeitung jedoch zu langsam für einen praktikablen Einsatz im Workflow.
+- Primäres Modell: `openai/gpt-oss-120b`
+- Fallback-Modell: `openai/gpt-oss-20b`
 
-### 5.3 Structured Output Parser
+Dieser Prozess extrahiert die relevanten Informationen aus den einzelnen Lieferantenangeboten und überführt sie in eine strukturierte Datenform.
+
+**KI-Prozess 2: KI-Empfehlung**
+
+- Primäres Modell: `qwen/qwen3.8-27b`
+- Fallback-Modell: `openai/gpt-oss-safeguard-20b`
+
+Dieser Prozess erstellt auf Grundlage der erfassten Angebotsdaten einen Angebotsvergleich und formuliert eine Entscheidungsempfehlung.
+
+Die Fallback-Modelle dienen jeweils als alternative Verarbeitungskomponente, falls das primäre Modell nicht verfügbar ist oder die Verarbeitung nicht erfolgreich abgeschlossen werden kann.
+
+Bei den Tests zeigte sich, dass externe KI-Dienste durch Auslastung oder Token-Limits eingeschränkt werden können. Deshalb ist eine geeignete Fehlerbehandlung für den praktischen Betrieb wichtig.
+
+### 5.3 Ollama – lokale KI-Verarbeitung
+
+Zusätzlich wurde **Ollama** getestet, um ein Sprachmodell lokal auf dem eigenen Rechner auszuführen und eine Alternative zu externen KI-Diensten zu untersuchen.
+
+Das eingebundene Modell war für die vorhandene Hardware jedoch zu langsam. Daher wurde diese Variante nicht als praktikable Lösung für den produktiven Workflow bewertet.
+
+### 5.4 Structured Output Parser
 
 Der Structured Output Parser sorgt dafür, dass die Ergebnisse des KI-Agenten in einem festgelegten JSON-Format ausgegeben werden.
 
 Dazu wird ein JSON-Schema definiert, das vorgibt, welche Informationen erwartet werden und in welcher Struktur sie zurückgegeben werden sollen. Dies erleichtert die nachfolgende Verarbeitung und Speicherung der Angebotsdaten.
 
-### 5.4 Notion – Datenhaltung
+### 5.5 Notion – Datenhaltung
 
 **Notion** dient als zentrale Datenbank für die erfassten Angebotsinformationen.
 
 Die extrahierten Daten werden dort strukturiert abgelegt und können für den Angebotsvergleich sowie die weitere Auswertung genutzt werden.
 
-### 5.5 Gmail – Benachrichtigungen
+### 5.6 Gmail – Benachrichtigungen
 
 Über die Gmail-Anbindung werden automatische E-Mail-Benachrichtigungen für definierte Fehlerfälle versendet. Dazu gehören beispielsweise nicht unterstützte Dateiformate.
 
-### 5.6 Excel – Ergebnisexport
+### 5.7 Excel – Ergebnisexport
 
 Die aufbereiteten Ergebnisse können zusätzlich in eine Excel-Datei exportiert werden. Dadurch lassen sich die Daten außerhalb des Workflows weiterverwenden und beispielsweise für interne Einkaufsprozesse dokumentieren.
+
+## 6. Daten
+
+Der Workflow verarbeitet sowohl kaufmännische Angebotsdaten als auch technische Dokumentinformationen. Die Daten werden abhängig vom jeweiligen Verarbeitungsschritt ausgelesen, aufbereitet, an die KI-Komponenten übergeben und anschließend zentral in Notion abgelegt.
+
+### 6.1 Eingabedaten
+
+Als Eingabe dienen Lieferantenangebote in folgenden Dateiformaten:
+
+- PDF-Dokumente
+- Word-Dokumente
+- Bilddateien
+
+Die Dokumente können neben Angebotspositionen und Preisen auch Kontaktdaten, Unternehmensangaben und weitere Informationen enthalten.
+
+### 6.2 Verarbeitete Angebotsdaten
+
+Im Rahmen der KI-gestützten Analyse werden insbesondere folgende Informationen extrahiert:
+
+- Anbieter und Projektbezeichnung
+- Angebotsdatum
+- Ausführungszeitraum
+- angebotene Leistungen und Positionen
+- Mengen und Einheiten
+- Einzelpreise und Positionsgesamtpreise
+- Preisbasis, beispielsweise brutto oder netto
+- ergänzende Hinweise und Auffälligkeiten
+
+Die ermittelten Informationen werden in einer strukturierten JSON-Datenform für die weitere Verarbeitung bereitgestellt.
+
+### 6.3 Personenbezogene und vertrauliche Daten
+
+In den ursprünglichen Angebotsdokumenten können personenbezogene und vertrauliche Informationen enthalten sein. Dazu zählen beispielsweise:
+
+- Namen und Kontaktdaten von Ansprechpartnern
+- E-Mail-Adressen und Telefonnummern
+- Bankverbindungen und IBAN-Nummern
+- unternehmensinterne Projekt- und Preisinformationen
+
+Vor der Übergabe des Angebotstextes an den KI-Agenten werden ausgewählte Angaben wie E-Mail-Adressen, Telefonnummern und IBAN-Nummern automatisch geschwärzt.
+
+Die Schwärzung deckt jedoch nicht sämtliche personenbezogenen oder vertraulichen Informationen ab. Eine vollständige Anonymisierung ist damit nicht gewährleistet.
+
+### 6.4 Speicherung und Abruf
+
+Notion ist der zentrale und vorgesehene Speicherort für die verarbeiteten Angebotsdaten.
+
+Die extrahierten Informationen, Angebotspositionen und Ergebnisse der KI-Auswertung werden dort abgelegt. Die Daten können bei Bedarf direkt über Notion abgerufen und für weitere Auswertungen verwendet werden.
+
+Eine dauerhafte Speicherung der Angebotsdaten auf lokalen Endgeräten ist nicht vorgesehen. Auch eine separate lokale Ablage der Verarbeitungsergebnisse gehört nicht zum vorgesehenen Betriebskonzept.
+
+### 6.5 Datenfluss und externe Verarbeitung
+
+Die Verarbeitung erfolgt über mehrere miteinander verbundene Dienste. Dazu gehören n8n als Automatisierungsplattform, Groq für die Bereitstellung der Sprachmodelle, Notion für die Datenhaltung und Gmail für Benachrichtigungen.
+
+Da bei der KI-Analyse Angebotsinhalte an einen externen KI-Dienst übergeben werden, müssen dessen Datenschutzbedingungen, Verarbeitungsstandorte und vertragliche Rahmenbedingungen vor einem produktiven Unternehmenseinsatz geprüft werden.
+
+Die konkrete Speicherdauer und Löschung der Daten in Notion sowie mögliche temporäre Datenverarbeitungen innerhalb der eingesetzten Dienste müssen für einen produktiven Betrieb festgelegt und dokumentiert werden.
+
+## 7. Integration im Unternehmen
+
+Der entwickelte Workflow ist als **Prototyp** zu verstehen. Er dient dazu, die technische Umsetzbarkeit einer KI-gestützten Angebotsanalyse zu demonstrieren und einen möglichen Automatisierungsprozess im Einkauf abzubilden.
+
+Eine unmittelbare Übernahme in den produktiven Unternehmensbetrieb ist in der aktuellen Form nicht vorgesehen. Dafür wären weitere Anpassungen und Prüfungen erforderlich, insbesondere im Hinblick auf IT-Sicherheit, Datenschutz, Infrastruktur und betriebliche Anforderungen.
+
+### 7.1 Verwendung des Prototyps als technische Grundlage
+
+Der entwickelte Prototyp stellt einen wiederverwendbaren technischen Ausgangspunkt dar. Die grundlegende Prozesslogik – von der Dateiannahme über die Textextraktion und KI-Analyse bis zur strukturierten Speicherung und Auswertung – kann als Basis für eine spätere Unternehmensintegration dienen.
+
+Dadurch müsste ein Unternehmen nicht bei null beginnen. Die vorhandenen Workflow-Strukturen, Verarbeitungsschritte und erprobten Ansätze könnten übernommen, angepasst und gezielt weiterentwickelt werden.
+
+### 7.2 Anpassung an die Unternehmensumgebung
+
+Vor einem produktiven Einsatz müsste der Workflow an die vorhandene IT-Infrastruktur und die betrieblichen Abläufe des jeweiligen Unternehmens angepasst werden.
+
+Mögliche Anpassungsbereiche sind:
+
+- Anbindung an vorhandene ERP-, Warenwirtschafts- oder Dokumentenmanagementsysteme
+- Anpassung der Datenbankstruktur an bestehende Einkaufsprozesse
+- Festlegung von Benutzer- und Zugriffsrechten
+- Auswahl geeigneter KI-Modelle und Hosting-Varianten
+- Absicherung der Schnittstellen und Zugangsdaten
+- Definition von Speicher-, Lösch- und Archivierungsregeln
+- Anpassung der Fehlerbehandlung und Überwachung
+
+### 7.3 Datenschutz und IT-Sicherheit
+
+Ein produktiver Einsatz setzt eine gesonderte Prüfung der datenschutzrechtlichen und technischen Rahmenbedingungen voraus.
+
+Dazu gehören unter anderem die Bewertung externer KI-Dienste, die Prüfung der Auftragsverarbeitung, die Absicherung der Datenübertragung sowie ein geeignetes Berechtigungs- und Zugriffskonzept.
+
+Die im Prototyp umgesetzte Schwärzung ausgewählter Daten kann dabei als erster Ansatz dienen, ersetzt jedoch keine umfassende Datenschutz- und Sicherheitskonzeption.
+
+### 7.4 Einführung und betriebliche Nutzung
+
+Nach der technischen Anpassung sollte der Workflow zunächst in einer kontrollierten Testumgebung mit repräsentativen Angebotsdokumenten erprobt werden.
+
+Anschließend kann eine schrittweise Einführung in einem geeigneten Unternehmensbereich erfolgen. Die beteiligten Mitarbeiter müssen mit dem Ablauf, den Ergebnissen und den Grenzen der KI-Analyse vertraut gemacht werden.
+
+Die Prüfung der extrahierten Angebotsdaten sowie die endgültige Einkaufsentscheidung bleiben weiterhin Aufgabe der zuständigen Mitarbeiter.
+
+### 7.5 Übertragbarkeit auf andere Unternehmen
+
+Da der Prototyp auf einem modular aufgebauten Workflow basiert, können einzelne Verarbeitungsschritte grundsätzlich auch für andere Unternehmen und Anwendungsfälle angepasst werden.
+
+Die konkrete Ausgestaltung hängt dabei von den jeweiligen Dokumenten, Datenstrukturen, IT-Systemen und betrieblichen Anforderungen ab. Der Prototyp liefert somit einen technischen Kern, der als Grundlage für individuelle Integrationsprojekte weiterentwickelt werden kann.
+
+## 8. Governance und Compliance
+
+Der entwickelte Workflow ist ein Prototyp und wurde nicht als vollständig geprüfte oder zertifizierte Unternehmenslösung konzipiert. Governance und Compliance müssen deshalb insbesondere im Hinblick auf einen späteren produktiven Einsatz betrachtet werden.
+
+Ziel ist es, einen verantwortungsvollen und nachvollziehbaren Umgang mit den verarbeiteten Angebotsdaten sowie den eingesetzten KI-Systemen sicherzustellen.
+
+### 8.1 Datenschutz und DSGVO
+
+Bei der Verarbeitung von Lieferantenangeboten können personenbezogene Daten und vertrauliche Unternehmensinformationen anfallen.
+
+Im Prototyp wurde deshalb eine erste technische Datenschutzmaßnahme umgesetzt: Ausgewählte Informationen wie E-Mail-Adressen, Telefonnummern und IBAN-Nummern werden vor der KI-Analyse geschwärzt.
+
+Diese Maßnahme stellt keine vollständige Anonymisierung dar. Für einen produktiven Einsatz müssen insbesondere folgende Punkte geprüft und geregelt werden:
+
+- Festlegung der datenschutzrechtlichen Verantwortlichkeiten
+- Prüfung der Rechtsgrundlage für die Datenverarbeitung
+- Prüfung der Auftragsverarbeitungsverträge mit den beteiligten Dienstleistern
+- Prüfung der Verarbeitungsstandorte und möglicher Drittlandübermittlungen
+- Festlegung von Lösch- und Aufbewahrungsfristen
+- Umsetzung geeigneter technischer und organisatorischer Maßnahmen (TOM)
+
+### 8.2 Verantwortungsbewusster Einsatz von KI
+
+Die KI-Systeme unterstützen die Analyse und den Vergleich von Lieferantenangeboten. Sie treffen jedoch keine verbindlichen Einkaufsentscheidungen.
+
+Die Ergebnisse können fehlerhaft, unvollständig oder missverständlich sein. Deshalb müssen extrahierte Daten und Empfehlungen von einer verantwortlichen Person geprüft werden.
+
+Insbesondere bei Preisangaben, Mengen, Einheiten und Vertragsbedingungen ist eine fachliche Kontrolle erforderlich.
+
+### 8.3 Transparenz und Nachvollziehbarkeit
+
+Die Verarbeitungsschritte des Workflows sind über die einzelnen n8n-Nodes strukturiert abgebildet. Dadurch lässt sich grundsätzlich nachvollziehen, welche Verarbeitungsschritte ein Angebot durchläuft.
+
+Für einen produktiven Betrieb sollte zusätzlich dokumentiert werden:
+
+- welche KI-Modelle eingesetzt werden
+- welche Daten an externe Dienste übermittelt werden
+- welche Verarbeitungsschritte automatisiert erfolgen
+- an welchen Stellen eine menschliche Prüfung erforderlich ist
+- wie Fehler und abweichende Ergebnisse behandelt werden
+
+### 8.4 Zugriffsrechte und Datensicherheit
+
+Für den Prototyp wurden externe Dienste wie Groq, Notion und Gmail angebunden. Vor einer produktiven Nutzung müssen die Zugriffe auf diese Dienste sowie die verwendeten Zugangsdaten überprüft und abgesichert werden.
+
+Dazu gehören ein rollenbasiertes Berechtigungskonzept, der Schutz von API-Schlüsseln und Zugangsdaten sowie die Absicherung der Kommunikation zwischen den beteiligten Systemen.
+
+### 8.5 EU AI Act und regulatorische Einordnung
+
+Bei einer späteren Integration in ein Unternehmen muss geprüft werden, welche Anforderungen des europäischen KI-Rechts (EU AI Act) für den konkreten Anwendungsfall gelten.
+
+Die KI-gestützte Analyse von Lieferantenangeboten dient im vorliegenden Fall der Unterstützung eines betrieblichen Einkaufsprozesses. Die konkrete regulatorische Einordnung hängt jedoch von der tatsächlichen Verwendung, den Funktionen und dem organisatorischen Einsatzkontext ab.
+
+Eine verbindliche rechtliche Bewertung ist nicht Bestandteil dieses Prototyps.
+
+### 8.6 Governance als Voraussetzung für den Produktivbetrieb
+
+Vor einer produktiven Einführung sollten klare organisatorische und technische Regeln festgelegt werden. Dazu zählen Verantwortlichkeiten, Zugriffsrechte, Datenverarbeitung, Modellfreigaben, Überwachung und regelmäßige Überprüfung der Ergebnisse.
+
+Der Prototyp zeigt die technische Machbarkeit und bietet eine Grundlage, auf der ein unternehmensspezifisches Governance- und Compliance-Konzept aufgebaut werden kann.
+
+## 9. Risiken und Gegenmaßnahmen
+
+Bei der Entwicklung und beim späteren Einsatz eines KI-gestützten Angebotsanalyse-Workflows müssen verschiedene technische, organisatorische und datenschutzbezogene Risiken berücksichtigt werden.
+
+Da es sich bei der vorliegenden Umsetzung um einen Prototyp handelt, sind nicht alle Risiken bereits vollständig abgesichert. Die folgenden Gegenmaßnahmen beschreiben sowohl vorhandene Funktionen als auch notwendige Maßnahmen für einen späteren Produktivbetrieb.
+
+### 9.1 Fehlerhafte oder unvollständige Datenextraktion
+
+**Risiko:**  
+Die KI kann Angebotsinformationen falsch interpretieren, Positionen übersehen oder Mengen und Preise fehlerhaft zuordnen. Besonders bei schlecht lesbaren Dokumenten, uneinheitlichen Tabellen oder unklaren Formulierungen besteht ein erhöhtes Fehlerrisiko.
+
+**Gegenmaßnahmen:**
+
+- Verwendung eines festgelegten JSON-Schemas zur strukturierten Ausgabe.
+- Klare Anweisungen im KI-Prompt, fehlende Informationen nicht zu erfinden.
+- Keine eigenständige Berechnung fehlender Preisangaben durch den KI-Agenten.
+- Fachliche Prüfung der extrahierten Angebotsdaten durch einen Mitarbeiter.
+- Ergänzende Tests mit unterschiedlichen Dokumentformaten und Angebotsstrukturen.
+
+### 9.2 Ausfall oder Überlastung von KI-Diensten
+
+**Risiko:**  
+Externe KI-Dienste können aufgrund hoher Auslastung, technischer Störungen oder überschrittener Token-Limits zeitweise nicht verfügbar sein. Dadurch kann die Verarbeitung einzelner Angebote scheitern.
+
+**Gegenmaßnahmen:**
+
+- Verwendung eines Fallback-Modells für jeden der beiden KI-Prozesse.
+- Einrichtung separater Fehlerpfade am AI-Agent-Node.
+- Wiederholungsversuche bei geeigneten temporären Fehlern.
+- Benachrichtigung über Fehler, damit eine manuelle Bearbeitung möglich bleibt.
+- Prüfung der Verfügbarkeit und Leistungsfähigkeit der eingesetzten Modelle.
+
+### 9.3 Fehler bei der Bildanalyse
+
+**Risiko:**  
+Bilddateien können aufgrund schlechter Qualität, ungünstiger Darstellung oder Überlastung des verwendeten KI-Dienstes nicht korrekt analysiert werden.
+
+**Gegenmaßnahmen:**
+
+- Bis zu drei Wiederholungsversuche mit jeweils fünf Sekunden Wartezeit.
+- Übergabe eines Ersatztextes an den weiteren Workflow, wenn die Bildanalyse endgültig fehlschlägt.
+- Kennzeichnung der betroffenen Verarbeitung zur manuellen Prüfung.
+- Bei Bedarf erneute Verarbeitung mit einer besser lesbaren Bilddatei.
+
+### 9.4 Datenschutzverletzungen und Offenlegung vertraulicher Informationen
+
+**Risiko:**  
+Angebotsdokumente können personenbezogene Daten und vertrauliche Unternehmensinformationen enthalten. Werden diese unzureichend geschützt oder an nicht freigegebene externe Dienste übermittelt, kann dies zu Datenschutz- und Vertraulichkeitsproblemen führen.
+
+**Gegenmaßnahmen:**
+
+- Schwärzung ausgewählter personenbezogener Daten vor der KI-Analyse.
+- Prüfung der externen KI-Dienstleister und ihrer Datenschutzbedingungen.
+- Beschränkung der Datenübermittlung auf erforderliche Informationen.
+- Absicherung von Zugangsdaten und API-Schlüsseln.
+- Einführung eines geeigneten Berechtigungs- und Löschkonzepts vor dem Produktivbetrieb.
+
+### 9.5 Fehlerhafte KI-Empfehlungen
+
+**Risiko:**  
+Die KI kann Angebote falsch gewichten oder eine Empfehlung auf Basis unvollständiger beziehungsweise fehlerhafter Informationen erstellen. Ein günstiger Preis bedeutet beispielsweise nicht automatisch das wirtschaftlich beste Angebot.
+
+**Gegenmaßnahmen:**
+
+- Trennung zwischen Datenerfassung und anschließender Bewertung.
+- Nachvollziehbare Kriterien für den Angebotsvergleich.
+- Kennzeichnung der KI-Empfehlung als Entscheidungshilfe.
+- Fachliche Prüfung durch die zuständige Einkaufsabteilung.
+- Keine automatische Vergabe oder verbindliche Lieferantenauswahl durch die KI.
+
+### 9.6 Abhängigkeit von externen Plattformen
+
+**Risiko:**  
+Der Workflow ist von mehreren externen Diensten abhängig. Änderungen an Schnittstellen, Nutzungsbedingungen, Preisen oder Verfügbarkeiten können die Funktion beeinträchtigen.
+
+**Gegenmaßnahmen:**
+
+- Verwendung austauschbarer KI-Modelle und Fallback-Konfigurationen.
+- Regelmäßige Überprüfung der Schnittstellen und Verbindungen.
+- Dokumentation der verwendeten Dienste und ihrer Funktionen.
+- Prüfung alternativer Hosting- und Speicherlösungen für einen späteren Unternehmenseinsatz.
+
+### 9.7 Unzureichende Absicherung des Prototyps
+
+**Risiko:**  
+Die aktuelle technische Umsetzung erfüllt noch nicht automatisch sämtliche Anforderungen an einen sicheren Unternehmensbetrieb. Insbesondere Zugriffsrechte, Zugangsdaten, Datenhaltung und Systemüberwachung müssen vor einer produktiven Nutzung geprüft werden.
+
+**Gegenmaßnahmen:**
+
+- Durchführung einer Sicherheitsprüfung vor der Einführung.
+- Einrichtung eines rollenbasierten Berechtigungskonzepts.
+- Geschützte Verwaltung von Zugangsdaten und API-Schlüsseln.
+- Festlegung von Verantwortlichkeiten und Betriebsprozessen.
+- Tests in einer kontrollierten Umgebung vor der Freigabe.
+
+### 9.8 Zusammenfassung
+
+Die Risiken zeigen, dass eine KI-gestützte Automatisierung nicht allein durch die technische Umsetzung zuverlässig wird. Entscheidend sind zusätzlich geeignete Kontrollmechanismen, eine durchdachte Fehlerbehandlung und klare organisatorische Verantwortlichkeiten.
+
+Der Prototyp enthält bereits erste technische Gegenmaßnahmen. Für einen produktiven Einsatz müssen diese erweitert, systematisch getestet und an die Sicherheits- und Datenschutzanforderungen des jeweiligen Unternehmens angepasst werden.
