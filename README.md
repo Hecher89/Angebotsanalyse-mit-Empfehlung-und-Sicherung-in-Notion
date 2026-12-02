@@ -552,4 +552,102 @@ Mögliche Kriterien sind:
 - **Erkennungsgenauigkeit:** Wie viele Angebotsinformationen werden korrekt extrahiert?
 - **Vollständigkeit:** Wie viele relevante Angebotspositionen werden vollständig übernommen?
 - **Verarbeitungsquote:** Wie viele Angebote können ohne manuelle Nachbearbeitung verarbeitet werden?
-- **Fehler
+- **Fehlerquote:** Wie häufig treten technische oder inhaltliche Verarbeitungsfehler auf?
+- **Zeitersparnis:** Wie viel Zeit benötigt die Bearbeitung eines Angebots im Vergleich zum bisherigen manuellen Prozess?
+- **Zuverlässigkeit:** Wie stabil läuft der Workflow bei der Verarbeitung mehrerer Angebote?
+
+Diese Kennzahlen bilden eine Grundlage, um den tatsächlichen Nutzen des Systems nach einer Integration in ein Unternehmen messbar zu machen.
+
+### 11.6 Gesamtbewertung
+
+Der Prototyp erfüllt seinen Zweck, indem er die technische Umsetzbarkeit einer automatisierten Angebotsanalyse demonstriert.
+
+Die durchgeführten Tests haben sowohl die grundlegenden Funktionen bestätigt als auch technische Grenzen und Verbesserungspotenziale aufgezeigt.
+
+Für einen produktiven Einsatz sind weitere Tests mit einer größeren Anzahl unterschiedlicher Angebotsdokumente sowie eine systematische Bewertung der Datenqualität, Verarbeitungsgeschwindigkeit und Ausfallsicherheit erforderlich.
+
+---
+
+## 12. Installation und Nutzung
+
+Der Workflow wurde für eine lokal betriebene n8n-Umgebung entwickelt. Die bereitgestellte Workflow-JSON-Datei kann in eine bestehende n8n-Installation importiert und anschließend mit den benötigten externen Diensten verbunden werden.
+
+Die Angebotsdokumente werden über den vorgesehenen Upload-Eingang bereitgestellt. Die Verarbeitung erfolgt anschließend automatisiert.
+
+### 12.1 Voraussetzungen
+
+Für die Einrichtung werden folgende Komponenten benötigt:
+
+- Ein lokal installierter und funktionsfähiger n8n-Dienst.
+- Ein Groq-Konto mit API-Zugang für die verwendeten KI-Modelle.
+- Ein Notion-Konto mit einer bereits eingerichteten Datenbank für die Angebotsinformationen.
+- Eine Gmail-Anbindung für den Versand automatischer Benachrichtigungen.
+- Die bereitgestellte Workflow-JSON-Datei.
+
+Zusätzlich müssen ausreichende API-Kontingente für die verwendeten KI-Modelle vorhanden sein.
+
+### 12.2 Import des Workflows
+
+Die Einrichtung erfolgt in folgenden Schritten:
+
+1. Die Workflow-JSON-Datei aus dem Git-Repository herunterladen.
+2. Die lokal laufende n8n-Installation im Browser öffnen.
+3. Einen neuen Workflow anlegen beziehungsweise die Importfunktion verwenden.
+4. Die heruntergeladene JSON-Datei importieren.
+5. Die importierten Nodes und deren Verbindungen auf Vollständigkeit überprüfen.
+6. Die erforderlichen Zugangsdaten und Verbindungen zu den externen Diensten einrichten.
+
+Nach dem Import sollte der Workflow zunächst im Testmodus überprüft werden.
+
+### 12.3 Einrichtung der externen Verbindungen
+
+Nach dem Import müssen die Verbindungen zu den verwendeten Diensten eingerichtet beziehungsweise den jeweiligen Nodes zugeordnet werden.
+
+**Groq – KI-Modellbereitstellung**
+
+- Groq-Konto und API-Zugang einrichten.
+- API-Zugangsdaten als Credentials in n8n hinterlegen.
+- Die beiden KI-Prozesse mit ihren jeweiligen primären und alternativen Modellen überprüfen.
+- Verfügbarkeit der Modelle und ausreichende API-Kontingente sicherstellen.
+
+**Notion – Datenhaltung**
+
+- Vorhandene Notion-Integration mit n8n verbinden.
+- Der Integration die erforderlichen Berechtigungen für die bestehende Datenbank erteilen.
+- Datenbankverbindung und Feldzuordnungen überprüfen.
+- Sicherstellen, dass die vorgesehenen Datenbankfelder mit den Ausgabedaten des Workflows übereinstimmen.
+
+**Gmail – E-Mail-Benachrichtigungen**
+
+- Gmail-Verbindung in n8n einrichten.
+- Erforderliche Berechtigungen für den E-Mail-Versand vergeben.
+- Empfänger, Betreff und Inhalt der Benachrichtigungen überprüfen.
+- Versand einer Testnachricht durchführen.
+
+### 12.4 Start und Nutzung
+
+Nach erfolgreicher Einrichtung können Angebotsdokumente über den vorgesehenen Upload-Eingang des Workflows bereitgestellt werden.
+
+Unterstützt werden PDF-, Word- und Bilddateien. Der Workflow übernimmt anschließend die Dateityperkennung, Textextraktion, Datenaufbereitung und KI-gestützte Analyse.
+
+Die ermittelten Informationen werden strukturiert an Notion übertragen. Dort können die gespeicherten Angebotsdaten abgerufen und für den Angebotsvergleich sowie die weitere Auswertung verwendet werden.
+
+Nicht unterstützte Dateiformate und bestimmte Verarbeitungsfehler können automatische E-Mail-Benachrichtigungen auslösen.
+
+### 12.5 Sicherheitshinweise
+
+Die im Repository bereitgestellte Workflow-Datei darf keine echten Zugangsdaten oder vertraulichen Informationen enthalten.
+
+Insbesondere API-Schlüssel, Passwörter und persönliche Zugangsdaten müssen ausschließlich über die dafür vorgesehenen Credential-Funktionen von n8n hinterlegt werden.
+
+Da n8n lokal betrieben wird, muss auch der lokale Rechner beziehungsweise Server entsprechend abgesichert werden. Dazu gehören insbesondere Zugriffsschutz, regelmäßige Aktualisierungen und eine geeignete Absicherung der n8n-Installation.
+
+Obwohl die Workflow-Automatisierung lokal ausgeführt wird, werden Daten zur KI-Verarbeitung an Groq und zur Speicherung an Notion übermittelt. Diese externen Datenverbindungen müssen bei der Sicherheits- und Datenschutzbewertung berücksichtigt werden.
+
+### 12.6 Hinweise zur Anpassung
+
+Der Workflow wurde als Prototyp entwickelt. Für eine Nutzung in anderen Umgebungen können Anpassungen an Datenbankstrukturen, Zugangsdaten, KI-Modellen und Schnittstellen erforderlich sein.
+
+Die vorhandene Workflow-Struktur dient dabei als technische Grundlage und kann an die jeweiligen Anforderungen angepasst und erweitert werden.
+
+Vor einem produktiven Einsatz sollten sämtliche Verbindungen, Berechtigungen, Datenübertragungen und Fehlerpfade überprüft und getestet werden.
